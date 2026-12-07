@@ -6,9 +6,9 @@ Claude, and email one digest.
     python digest.py --dry-run    # print the digest, send nothing, mark nothing as read
     python digest.py --check      # only test the mailbox and API connections
 
-Settings come from .env (written by install.py). Senders to include: senders.txt
-(one address per line). If it is empty or missing, any email with a List-Unsubscribe
-header counts as a newsletter.
+Settings come from .env (written by install.py). Only senders listed in senders.txt
+(one address per line) are ever read and sent to the model. Nothing else in the mailbox
+is touched. An empty list means nothing is digested.
 """
 import argparse
 import email
@@ -172,11 +172,21 @@ def body_text(msg):
     return (plain or "").strip()
 
 
+def failed_authentication(msg):
+    """True if the receiving server says the sender failed DMARC/DKIM/SPF (likely spoofed)."""
+    results = " ".join(msg.get_all("Authentication-Results") or []).lower()
+    return any(f"{check}=fail" in results for check in ("dmarc", "dkim", "spf"))
+
+
 def is_newsletter(msg, senders):
+    """Allowlist only: the From address must be listed and must not fail authentication."""
     addr = email.utils.parseaddr(msg.get("From", ""))[1].lower()
-    if senders:
-        return addr in senders
-    return bool(msg.get("List-Unsubscribe"))
+    if not senders or addr not in senders:
+        return False
+    if failed_authentication(msg):
+        log.warning("Skipped a message claiming to be from %s: it failed sender authentication.", addr)
+        return False
+    return True
 
 
 def parse(raw, senders):
@@ -202,9 +212,17 @@ def connect_imap(s):
 
 
 def fetch_unread(m, senders):
+    if not senders:
+        log.warning("senders.txt is empty: nothing to digest. Add sender addresses via python install.py --configure.")
+        return []
     m.select("INBOX")
-    typ, data = m.uid("search", None, "UNSEEN")
-    uids = data[0].split() if typ == "OK" and data and data[0] else []
+    # Search server-side per sender, so mail from anyone else is never even downloaded.
+    uids = []
+    for addr in senders:
+        typ, data = m.uid("search", None, "UNSEEN", "FROM", f'"{addr}"')
+        if typ == "OK" and data and data[0]:
+            uids += [u for u in data[0].split() if u not in uids]
+    uids.sort(key=int)
     found = []
     for uid in uids:
         # BODY.PEEK leaves the message unread until we have sent the digest.

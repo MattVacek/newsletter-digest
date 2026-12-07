@@ -19,6 +19,10 @@ creating an API key and an app password, and filling in the setup page.
 - Which mailbox gets their newsletters. **Outlook/Hotmail can't be used** (Microsoft requires
   OAuth). Suggest Gmail, or a separate newsletters-only address.
 - What time the digest should arrive, and in which language.
+- **Which newsletter sender addresses to include.** This list is required. Only these senders
+  are ever read or sent to the model. That is the point of the app, so don't suggest
+  "include everything". Help them find the addresses: the "From" line of each newsletter.
+  Sender addresses are not secret, so they can tell you in the chat.
 
 ## Steps
 
@@ -76,7 +80,8 @@ time. Give them one command, wait for their output, then continue. Rules 1 and 2
 
 ## Layout
 
-- `digest.py`: fetch (IMAP, peek only) → filter (senders.txt or List-Unsubscribe) → summarise
+- `digest.py`: fetch (IMAP search per allowlisted sender, peek only) → drop messages that fail
+  DKIM/SPF/DMARC → summarise
   (Claude) → send (SMTP) → only then mark as read and copy to the archive folder.
 - `prompt.md`: the instructions Claude gets. `{language}` is filled in from settings.
 - `install.py`: installer and local setup page (stdlib only until `.venv` exists).

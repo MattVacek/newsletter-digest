@@ -194,9 +194,10 @@ FORM = """{error}
  <input id="to" name="to" type="email" value="{to}" placeholder="same as above">
  <label for="lang">Language of the digest</label>
  <input id="lang" name="lang" value="{lang}">
- <label for="senders">Newsletter senders (optional, one address per line)</label>
- <textarea id="senders" name="senders" rows="5" placeholder="news@example.com">{senders}</textarea>
- <small>Leave empty to include every email that has an unsubscribe link.</small>
+ <label for="senders">Newsletter senders to digest (one address per line)</label>
+ <textarea id="senders" name="senders" rows="6" placeholder="news@example.com" required>{senders}</textarea>
+ <small>Only these senders are ever read or sent to Claude. Everything else in your mailbox is left alone.
+ Tip: copy the address from a newsletter's "From" line.</small>
  <button>Test and save</button>
 </form>"""
 
@@ -285,6 +286,12 @@ def run_setup_page(open_browser=True):
                 return self._send(form("Paste your Anthropic API key.", safe_v))
             if not pw:
                 return self._send(form("Enter an app password for your mailbox.", safe_v))
+            sender_list = [l.strip() for l in v["senders"].splitlines() if l.strip() and not l.strip().startswith("#")]
+            if not sender_list:
+                return self._send(form("Add at least one newsletter sender address.", safe_v))
+            bad = [a for a in sender_list if "@" not in a or " " in a]
+            if bad:
+                return self._send(form("These don't look like email addresses: " + ", ".join(bad), safe_v))
             if v["provider"] != "other":
                 v["imap"] = v["smtp"] = v["port"] = ""
             if v["key"]:
@@ -305,7 +312,7 @@ def run_setup_page(open_browser=True):
                 "DIGEST_LANGUAGE": v["lang"] or "English",
             })
             with open(SENDERS_PATH, "w", encoding="utf-8", newline="\n") as f:
-                f.write(v["senders"].replace("\r", "") + ("\n" if v["senders"] else ""))
+                f.write("\n".join(a.lower() for a in sender_list) + "\n")
             self._send(PAGE.format(body=DONE))
             done.set()
 

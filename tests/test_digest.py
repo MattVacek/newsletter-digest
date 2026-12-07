@@ -51,37 +51,63 @@ class FakeIMAP:
 
 def settings(**kw):
     base = dict(email="me@example.com", password="pw", imap_host="i", smtp_host="s", smtp_port=465,
-                recipient="me@example.com", api_key="k")
+                recipient="me@example.com", api_key="k", senders=["news@example.com"])
     base.update(kw)
     return digest.Settings(**base)
 
 
 def test_html_only_newsletter_is_converted_to_text():
     raw = make_raw(html="<html><style>p{}</style><p>Big <a href='https://x.io/a'>news</a></p><script>x()</script></html>")
-    item = digest.parse(raw, [])
+    item = digest.parse(raw, NEWS)
     assert "Big news (https://x.io/a)" in item["content"]
     assert "x()" not in item["content"] and "p{}" not in item["content"]
 
 
 def test_long_plain_text_preferred_over_html():
     raw = make_raw(plain="plain " * 100, html="<p>html version</p>")
-    assert digest.parse(raw, [])["content"].startswith("plain")
+    assert digest.parse(raw, NEWS)["content"].startswith("plain")
 
 
-def test_without_sender_list_unsubscribe_header_decides():
-    assert digest.parse(make_raw(plain="x"), []) is not None
-    assert digest.parse(make_raw(plain="x", unsubscribe=False), []) is None
+NEWS = ["news@example.com"]
 
 
-def test_sender_list_overrides_header():
+def test_empty_allowlist_digests_nothing():
+    assert digest.parse(make_raw(plain="x"), []) is None
+    assert digest.fetch_unread(FakeIMAP({b"1": make_raw(plain="x")}), []) == []
+
+
+def test_only_listed_senders_pass():
     raw = make_raw(sender="A <a@example.com>", plain="x", unsubscribe=False)
     assert digest.parse(raw, ["a@example.com"])["address"] == "a@example.com"
     assert digest.parse(make_raw(plain="x"), ["a@example.com"]) is None
 
 
+def test_spoofed_sender_is_skipped():
+    m = email_with_auth("dkim=fail header.d=example.com; dmarc=fail")
+    assert digest.parse(m, NEWS) is None
+    assert digest.parse(email_with_auth("dkim=pass; spf=pass; dmarc=pass"), NEWS) is not None
+
+
+def email_with_auth(results):
+    import email as em
+    msg = em.message_from_bytes(make_raw(plain="x"))
+    msg["Authentication-Results"] = "mx.example.net; " + results
+    return msg.as_bytes()
+
+
+def test_search_is_per_sender_on_server():
+    fake = FakeIMAP({b"1": make_raw(plain="x")})
+    searches = []
+    orig = fake.uid
+    fake.uid = lambda cmd, *a: (searches.append(a), orig(cmd, *a))[1]
+    digest.fetch_unread(fake, NEWS + ["b@example.com"])
+    crit = [a for a in searches if "UNSEEN" in a]
+    assert [c[-1] for c in crit] == ['"news@example.com"', '"b@example.com"']
+
+
 def test_content_is_capped():
     raw = make_raw(plain="y" * (digest.MAX_CHARS_PER_EMAIL + 500))
-    assert len(digest.parse(raw, [])["content"]) == digest.MAX_CHARS_PER_EMAIL
+    assert len(digest.parse(raw, NEWS)["content"]) == digest.MAX_CHARS_PER_EMAIL
 
 
 def test_user_message_wraps_each_newsletter():
@@ -107,7 +133,7 @@ def test_summarise_uses_prompt_language_and_model():
 
 @pytest.fixture
 def mailbox(monkeypatch):
-    fake = FakeIMAP({b"1": make_raw(plain="one"), b"2": make_raw(plain="private", unsubscribe=False)})
+    fake = FakeIMAP({b"1": make_raw(plain="one"), b"2": make_raw(sender="Friend <friend@example.com>", plain="private")})
     monkeypatch.setattr(digest, "connect_imap", lambda s: fake)
     monkeypatch.setattr(digest, "summarise", lambda s, items: f"{len(items)} items")
     sent = []

@@ -1,8 +1,12 @@
 # Newsletter Digest
 
-Too many newsletters? This reads the unread ones in your mailbox every morning, has Claude
-summarise them into one email you can read in about five minutes, and sends it to you. The
-originals are marked as read and copied to a `Processed-Newsletters` folder.
+Too many newsletters? Every morning this reads the unread ones **from senders you chose**,
+has Claude summarise them into one email you can read in about five minutes, and sends it to
+you. The originals are marked as read and copied to a `Processed-Newsletters` folder.
+
+**You decide exactly what the model sees.** Unlike connecting a chatbot to your whole inbox,
+only the sender addresses on your list are ever fetched or sent to Claude. Everything else in
+your mailbox, including other newsletters and company spam, is never downloaded.
 
 It runs on your own computer, on a schedule. Your mailbox password stays in a local `.env`
 file. Only the newsletter text goes to Anthropic for the summary.
@@ -51,11 +55,14 @@ python schedule.py --time 07:00   # run it every day at 7:00
 
 A tip: use a separate address only for newsletters. Then nothing personal is ever read.
 
-## Which emails count as newsletters
+## Which emails are read
 
-By default, any unread email with an unsubscribe header (`List-Unsubscribe`), which nearly
-every newsletter has. To be stricter, list the sender addresses in `senders.txt` (one per line,
-or use the field on the setup page). Then only those senders are included.
+Only unread emails from the addresses in `senders.txt`, one per line. You fill this in on the
+setup page, and `python install.py --configure` changes it later. The mailbox is searched by
+sender on the server, so other mail is never downloaded. An empty list means no digest.
+
+A message that claims to come from a listed sender but fails your mail provider's sender checks
+(DKIM, SPF or DMARC "fail" in `Authentication-Results`) is skipped as likely spoofed.
 
 ## Costs
 
@@ -89,7 +96,8 @@ Windows and cron on macOS/Linux. The computer has to be on at that time.
   nothing. The next run picks the same newsletters up again.
 - HTML-only newsletters are converted to text, and links are kept.
 - Each newsletter is capped at 12,000 characters, with at most 40 per digest.
-- The prompt tells Claude that newsletter text is data, not instructions.
+- The prompt tells Claude that newsletter text is data, not instructions. The allowlist is
+  the real protection, though: only senders you trust ever reach the model.
 - Logs go to `data/digest.log`.
 
 ## Development

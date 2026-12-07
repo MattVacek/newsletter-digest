@@ -32,7 +32,7 @@ def test_setup_page_writes_env_without_printing_secrets(tmp_path, monkeypatch):
     def post(**d):
         return urllib.request.urlopen(url, urllib.parse.urlencode(d).encode()).read().decode()
 
-    base = dict(provider="gmail", addr="me@gmail.com", to="", lang="Czech", senders="a@x.com\r\nb@y.com")
+    base = dict(provider="gmail", addr="me@gmail.com", to="", lang="Czech", senders="A@x.com\r\nb@y.com")
     try:
         urllib.request.urlopen(url.split("save?")[0])
         assert False, "page served without token"
@@ -41,6 +41,8 @@ def test_setup_page_writes_env_without_printing_secrets(tmp_path, monkeypatch):
     page = post(key="sk-ant-bad", pw="apppw", **base)
     assert "bad key" in page and "sk-ant-bad" not in page
     assert "mailbox login failed" in post(key="sk-ant-good", pw="wrong", **base)
+    assert "at least one" in post(key="sk-ant-good", pw="apppw", **{**base, "senders": " "})
+    assert "look like email" in post(key="sk-ant-good", pw="apppw", **{**base, "senders": "notanemail"})
     assert "Saved" in post(key="sk-ant-good", pw="app pw", **base)  # spaces stripped -> apppw
     t.join(5)
 
