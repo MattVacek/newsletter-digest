@@ -1,0 +1,5 @@
+# Copy to senders.txt (or fill in the field on the setup page).
+# One sender address per line. Leave senders.txt empty to include every email
+# that has an unsubscribe link.
+oneusefulthing@substack.com
+garymarcus@substack.com
