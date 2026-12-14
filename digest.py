@@ -25,9 +25,26 @@ from email.header import decode_header, make_header
 from email.message import EmailMessage
 from html.parser import HTMLParser
 
-from dotenv import load_dotenv
-
 ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+def _use_venv():
+    """`python digest.py` works with any Python: hand over to the one in .venv."""
+    venv = os.path.join(ROOT, ".venv")
+    if os.path.realpath(sys.prefix) == os.path.realpath(venv):
+        return
+    py = os.path.join(venv, "Scripts" if os.name == "nt" else "bin",
+                      "python.exe" if os.name == "nt" else "python")
+    if not os.path.exists(py):
+        sys.exit("Not installed yet. Run: python install.py")
+    import subprocess
+    sys.exit(subprocess.call([py, os.path.abspath(__file__)] + sys.argv[1:]))
+
+
+if __name__ == "__main__":
+    _use_venv()
+
+from dotenv import load_dotenv  # noqa: E402
 load_dotenv(os.path.join(ROOT, ".env"))
 
 DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(ROOT, "data")

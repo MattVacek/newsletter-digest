@@ -80,9 +80,8 @@ anthropic.com.
 | `python install.py --configure` | Reopen the setup page to change settings |
 | `python schedule.py --time HH:MM` / `--status` / `--remove` | Manage the daily run |
 
-On Windows use the Python inside `.venv`: `.venv\Scripts\python digest.py --dry-run`. On
-macOS/Linux use `.venv/bin/python digest.py --dry-run`. Scheduling uses Task Scheduler on
-Windows and cron on macOS/Linux. The computer has to be on at that time.
+`digest.py` switches to the Python inside `.venv` by itself, so plain `python` (or `python3`
+on macOS/Linux) works. Scheduling uses Task Scheduler on Windows and cron on macOS/Linux. The computer has to be on at that time.
 
 ## Settings
 

@@ -52,12 +52,11 @@ creating an API key and an app password, and filling in the setup page.
    - No browser (headless or remote machine)? Add `--no-browser` and give the user the printed
      `http://127.0.0.1:...` link.
    - Success prints `Saved .env: {"ANTHROPIC_API_KEY": "set", ...}`. Those are status flags only.
-6. **Try it:** `.venv/bin/python digest.py --dry-run` (Windows:
-   `.venv\Scripts\python digest.py --dry-run`). It prints a digest built from the current
+6. **Try it:** `python digest.py --dry-run` (it switches to the `.venv` Python by itself).
+   It prints a digest built from the current
    unread newsletters and changes nothing in the mailbox. "Found 0 unread newsletter(s)" means
    there's nothing unread from newsletter senders right now. That isn't an error.
-7. **Schedule it:** `.venv/bin/python schedule.py --time 07:00` (use the user's time; on
-   Windows use the `.venv\Scripts\python` path). Confirm with `--status`.
+7. **Schedule it:** `python schedule.py --time 07:00` (use the user's time). Confirm with `--status`.
    Tell the user the computer must be on and awake at that time.
 8. **Tell the user** that the first real digest arrives at the scheduled time, and that
    `python install.py --configure` reopens the settings.
